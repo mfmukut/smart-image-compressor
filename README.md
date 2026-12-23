@@ -2,6 +2,14 @@
 
 Crop and resize a still image before upload. A small browser ES module with no runtime dependencies. Jobs run one at a time to limit simultaneous canvas allocations.
 
+## Registry installation
+
+After publication, run the following in your application directory.
+
+```sh
+npm install @mfmukut/smart-image-compressor
+```
+
 ## Install from this folder
 
 Use Node.js 20+ for development. To install into a different app, run the following from its root, replacing the path with your local checkout.
@@ -23,7 +31,7 @@ Open [the editor](http://127.0.0.1:8080/examples/). Select an image, adjust the 
 ## Use with a bundler
 
 ```js
-import { compressImage } from 'smart-image-compressor';
+import { compressImage } from '@mfmukut/smart-image-compressor';
 
 document.querySelector('input[type=file]').onchange = async event => {
   const file = event.target.files[0];

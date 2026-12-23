@@ -1,0 +1,16 @@
+.env*
+.DS_Store
+.idea/
+.vscode/
+*.log
+*.pem
+*.key
+*.tgz
+*.zip
+/vendor/
+/node_modules/
+auth.json
+.npmrc
+composer.lock
+/coverage/
+/test-results/

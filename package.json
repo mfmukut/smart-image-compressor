@@ -1,0 +1,11 @@
+{
+  "name": "smart-image-compressor",
+  "version": "0.1.0",
+  "description": "Crop and compress browser images locally with explicit dimensions and byte limits.",
+  "type": "module",
+  "exports": { ".": { "types": "./src/index.d.ts", "default": "./src/index.js" } },
+  "files": ["src", "examples"],
+  "license": "MIT",
+  "scripts": { "test": "node tests/browser.cjs" },
+  "devDependencies": { "playwright": "^1.60.0" }
+}

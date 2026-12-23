@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local image studio</title>
+<style>
+*{box-sizing:border-box} body{margin:6vh auto;padding:0 5%;max-width:960px;font:17px/1.5 system-ui;color:#173630;background:#f4f7f4}
+h1{font-size:clamp(2rem,6vw,4rem);letter-spacing:-.05em;line-height:1;margin:.3em 0}
+small{letter-spacing:.12em;color:#22695c;font-weight:bold}
+form{background:white;border:1px solid #d4e0db;padding:5%;border-radius:18px}
+input,select,button,a{font:inherit;max-width:100%;padding:.5rem;border-radius:7px;border:1px solid #acc5be}
+input,select{display:block;width:100%}div{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1rem;margin:1.3rem 0}
+a,button{background:#156556;color:white;padding:.6rem 1rem;cursor:pointer;text-decoration:none}
+canvas,img{max-width:100%;max-height:42vh;display:block;margin:1rem auto;object-fit:contain}
+</style>
+<main>
+<small>ON-DEVICE EDITOR</small>
+<h1>Crop &amp; compress</h1>
+<p>Your photo stays in this browser. Choose a file to preview the crop.</p>
+<form>
+<input aria-label="Source image" type="file" accept="image/jpeg,image/png,image/webp" required id="file">
+<canvas width="0" height="0" aria-label="Selected crop"></canvas>
+<div>
+<label>Left (px)<input type="number" id="x" min="0" required></label>
+<label>Top (px)<input type="number" id="y" min="0" required></label>
+<label>Width (px)<input type="number" id="w" min="1" required></label>
+<label>Height (px)<input type="number" id="h" min="1" required></label>
+</div>
+<button type="button" id="resetCrop">Full image</button>
+<div>
+<label>Longest edge<input id="edge" type="number" min="1" max="8192" value="1920" required></label>
+<label>Limit (KiB)<input id="limit" type="number" min="1" value="1024" required></label>
+<label>Format<select id="format"><option>webp</option><option>jpeg</option><option>png</option></select></label>
+</div>
+<button id="run" disabled>Compress</button>
+<p role="status"></p><a hidden>Download result</a><img alt="" hidden>
+</form>
+</main>
+<script type="module">
+import {compressImage} from '../src/index.js';
+const el = id => document.getElementById(id);
+const form = document.querySelector('form'), canvas = document.querySelector('canvas');
+const link = document.querySelector('a'), status = document.querySelector('p[role]'), img = document.querySelector('img');
+let bitmap, version = 0, url;
+function clearResult(){
+  version++;
+  if(url) URL.revokeObjectURL(url);
+  link.hidden = true;
+  img.removeAttribute('src');
+  status.textContent = '';
+}
+function crop(){
+  return Object.fromEntries(['x','y','width','height'].map(k => [k,el(k[0]).valueAsNumber]));
+}
+function preview(){
+  clearResult();
+  if(!bitmap) return;
+  const {x,y,width,height} = crop();
+  const scale = Math.min(1,720/bitmap.width,420/bitmap.height);
+  canvas.width = Math.ceil(bitmap.width*scale);
+  canvas.height = Math.ceil(bitmap.height*scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale,scale);
+  ctx.drawImage(bitmap,0,0);
+  ctx.fillStyle = '#102823aa';
+  ctx.beginPath();
+  ctx.rect(0,0,bitmap.width,bitmap.height);
+  ctx.rect(x,y,width,height);
+  ctx.fill('evenodd');
+  el('run').disabled = !(width>0 && height>0 && x>=0 && y>=0 && x+width<=bitmap.width && y+height<=bitmap.height);
+  if(el('run').disabled) status.textContent = 'Keep the crop inside the image.';
+}
+function reset(){
+  if(!bitmap) return;
+  el('x').value = el('y').value = 0;
+  el('w').value = bitmap.width;
+  el('h').value = bitmap.height;
+  preview();
+}
+el('resetCrop').onclick = reset;
+form.oninput = preview;
+el('file').onchange = async () => {
+  bitmap?.close();
+  bitmap = null;
+  canvas.width = 0;
+  el('run').disabled = true;
+  clearResult();
+  const file = el('file').files[0];
+  if(!file) return;
+  try {
+    const next = await createImageBitmap(file);
+    if(file !== el('file').files[0]) return next.close();
+    bitmap = next;
+    reset();
+  } catch { status.textContent = 'Cannot decode this image.'; }
+};
+form.onsubmit = async event => {
+  event.preventDefault();
+  clearResult();
+  const id = version, file = el('file').files[0], format = el('format').value;
+  status.textContent = 'Compressing…';
+  try {
+    const result = await compressImage(file,{crop:crop(),maxEdge:+el('edge').value,
+      maxBytes:1024*el('limit').value,type:'image/'+format});
+    if(id !== version) return;
+    status.textContent = file.size+' → '+result.blob.size+' bytes · '+result.width+' × '+result.height;
+    url = URL.createObjectURL(result.blob);
+    img.src = link.href = url;
+    link.download = 'result.'+format;
+    img.hidden = link.hidden = false;
+  } catch(error){ if(id === version) status.textContent = error.message; }
+};
+</script>
+</html>
